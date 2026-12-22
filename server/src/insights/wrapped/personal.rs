@@ -11,8 +11,9 @@ use crate::{
 };
 
 use super::{
-    Card, Person, Seat, YearRound, assemble, best_in_year, card, days_from_civil, days_text, outro,
-    pct, percent, pick, plural, title_card, top, year_range,
+    Card, Person, Seat, YearRound, assemble, best_in_year, card, count, days_from_civil, days_text,
+    outro, pct, percent, pick, questions, questions_won, times, title_card, top, votes, wins,
+    year_range,
 };
 
 pub(super) async fn personal(
@@ -183,7 +184,7 @@ pub(super) async fn personal(
     let mut crush: HashMap<UserId, i64> = HashMap::new();
     let mut fans: HashMap<UserId, i64> = HashMap::new();
     let mut nemesis: HashMap<UserId, i64> = HashMap::new();
-    let (mut received, mut wins) = (0, 0);
+    let (mut received, mut won) = (0, 0);
     let mut best_q: Option<(i64, i64, usize)> = None;
     let (mut eligible, mut good) = (0, 0);
     let mut hottest: Option<usize> = None;
@@ -208,7 +209,7 @@ pub(super) async fn personal(
         let total = r.votes.len() as i64;
         received += mine;
         if winners.contains(&me) {
-            wins += 1;
+            won += 1;
         }
         if !r.anonymous {
             for &(voter, target, _) in &r.votes {
@@ -259,32 +260,38 @@ pub(super) async fn personal(
     let n_rooms = rooms_played.len() as i64;
     let n_days = days.len() as i64;
     let intro = (answered > 0).then(|| {
-        let r = lang.pick(
-            plural(n_rooms, "salon", "salons"),
-            plural(n_rooms, "room", "rooms"),
+        let r = count(n_rooms, lang, ("salon", "salons"), ("room", "rooms"));
+        let d = count(n_days, lang, ("jour", "jours"), ("day", "days"));
+        let asked = count(
+            answered,
+            lang,
+            ("question répondue", "questions répondues"),
+            ("question answered", "questions answered"),
         );
-        let d = lang.pick(
-            plural(n_days, "jour", "jours"),
-            plural(n_days, "day", "days"),
+        let answers = count(
+            answered,
+            lang,
+            ("réponse", "réponses"),
+            ("answer", "answers"),
         );
         card(
             "intro",
             "sparkles",
             ("zeste", "happy"),
             lang.pick(format!("Ton année {year}"), format!("Your {year}")),
-            format!("{answered} questions"),
+            questions(answered, lang),
             pick(
                 answered,
                 lang.pick(
                     vec![
-                        format!("{answered} questions répondues, {r}, {d} de jeu. Tu étais là."),
+                        format!("{asked}, {r}, {d} de jeu. Tu étais là."),
                         format!("{d} à voter dans {r}. Assiduité exemplaire."),
-                        format!("{d} de jeu, {answered} réponses. Rien ne t'échappe."),
+                        format!("{d} de jeu, {answers}. Rien ne t'échappe."),
                     ],
                     vec![
-                        format!("{answered} questions answered, {r}, {d} of play. You showed up."),
+                        format!("{asked}, {r}, {d} of play. You showed up."),
                         format!("{d} of voting across {r}. Model attendance."),
-                        format!("{d} of play, {answered} answers. Nothing gets past you."),
+                        format!("{d} of play, {answers}. Nothing gets past you."),
                     ],
                 ),
             ),
@@ -379,31 +386,29 @@ pub(super) async fn personal(
         ));
     }
     if received > 0 {
-        let lines = if wins > 0 {
+        let got = count(
+            received,
+            lang,
+            ("vote reçu", "votes reçus"),
+            ("vote received", "votes received"),
+        );
+        let lines = if won > 0 {
+            let (taken, tally) = (questions_won(won, lang), wins(won, lang));
+            let thought = times(received);
             lang.pick(
                 vec![
-                    format!("{received} votes reçus, {wins} questions gagnées. On parle de toi."),
-                    format!(
-                        "Les autres ont pensé à toi {received} fois. {wins} victoires au compteur."
-                    ),
+                    format!("{got}, {taken}. On parle de toi."),
+                    format!("Les autres ont pensé à toi {received} fois. {tally} au compteur."),
                 ],
                 vec![
-                    format!(
-                        "{received} votes received, {wins} questions won. People talk about you."
-                    ),
-                    format!(
-                        "The others thought of you {received} times. {wins} wins on the board."
-                    ),
+                    format!("{got}, {taken}. People talk about you."),
+                    format!("The others thought of you {thought}. {tally} on the board."),
                 ],
             )
         } else {
             lang.pick(
-                vec![format!(
-                    "{received} votes reçus. Pas encore de victoire, mais ça vient."
-                )],
-                vec![format!(
-                    "{received} votes received. No win yet, but it's coming."
-                )],
+                vec![format!("{got}. Pas encore de victoire, mais ça vient.")],
+                vec![format!("{got}. No win yet, but it's coming.")],
             )
         };
         data.push(card(
@@ -411,7 +416,7 @@ pub(super) async fn personal(
             "fingerprint",
             ("bulle", "caught"),
             lang.pick("Les votes pour toi", "Votes for you").into(),
-            format!("{received} votes"),
+            votes(received, lang),
             pick(received, lines),
             Vec::new(),
         ));
@@ -446,13 +451,17 @@ pub(super) async fn personal(
     if eligible >= 5 {
         let pc = pct(good, eligible);
         let lines = if bets > 0 {
+            let bets = count(
+                bets,
+                lang,
+                ("pari gagné", "paris gagnés"),
+                ("Tripot bet won", "Tripot bets won"),
+            );
             lang.pick(
                 vec![format!(
-                    "{pc} % de bons choix et {bets} paris gagnés au Tripot. Le flair."
+                    "{pc} % de bons choix et {bets} au Tripot. Le flair."
                 )],
-                vec![format!(
-                    "{pc}% good calls and {bets} Tripot bets won. What a nose."
-                )],
+                vec![format!("{pc}% good calls and {bets}. What a nose.")],
             )
         } else {
             lang.pick(

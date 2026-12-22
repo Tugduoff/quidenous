@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { WrappedCard } from '@/lib/api/wrapped';
-import { bigSize, colorsOf } from '@/lib/utils/wrapped';
+import { bigSize, colorsOf, yearSize } from '@/lib/utils/wrapped';
 
 const card = (people: { color: string }[]) => ({ people }) as unknown as WrappedCard;
 
@@ -27,5 +27,13 @@ describe('the big figure size', () => {
   test('a long figure fits its longest word', () => {
     assert.equal(bigSize('le plus souvent premier'), 38);
     assert.equal(bigSize('incontestablement champion'), 31);
+  });
+});
+
+describe('the year behind the card', () => {
+  test('shrinks so four digits fit a phone, and stops growing on a wide screen', () => {
+    assert.equal(yearSize(320), 133);
+    assert.equal(yearSize(390), 162);
+    assert.equal(yearSize(1200), 180);
   });
 });

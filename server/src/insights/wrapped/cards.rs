@@ -70,8 +70,48 @@ pub(super) fn days_text(n: i64, lang: Lang) -> String {
     lang.pick(format!("{n} jours"), format!("{n} days"))
 }
 
-pub(super) fn plural(n: i64, one: &str, many: &str) -> String {
-    format!("{n} {}", if n == 1 { one } else { many })
+pub(super) type Forms = (&'static str, &'static str);
+
+pub(super) fn count(n: i64, lang: Lang, fr: Forms, en: Forms) -> String {
+    let singular = lang.pick(n.abs() < 2, n == 1);
+    let (one, many) = lang.pick(fr, en);
+    format!("{n} {}", if singular { one } else { many })
+}
+
+pub(super) fn questions(n: i64, lang: Lang) -> String {
+    let forms = ("question", "questions");
+    count(n, lang, forms, forms)
+}
+
+pub(super) fn votes(n: i64, lang: Lang) -> String {
+    let forms = ("vote", "votes");
+    count(n, lang, forms, forms)
+}
+
+pub(super) fn messages(n: i64, lang: Lang) -> String {
+    let forms = ("message", "messages");
+    count(n, lang, forms, forms)
+}
+
+pub(super) fn wins(n: i64, lang: Lang) -> String {
+    count(n, lang, ("victoire", "victoires"), ("win", "wins"))
+}
+
+pub(super) fn questions_won(n: i64, lang: Lang) -> String {
+    count(
+        n,
+        lang,
+        ("question gagnée", "questions gagnées"),
+        ("question won", "questions won"),
+    )
+}
+
+pub(super) fn times(n: i64) -> String {
+    if n == 1 {
+        "once".into()
+    } else {
+        format!("{n} times")
+    }
 }
 
 pub(super) fn outro(year: i64, lang: Lang, room: Option<&str>) -> Card {
@@ -275,4 +315,31 @@ pub(super) async fn title_card(
         pick(tier + year, lines),
         Vec::new(),
     )))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn french_counts_zero_and_one_as_singular_and_english_only_one() {
+        let shown = |lang| [0, 1, 2].map(|n| questions_won(n, lang));
+        assert_eq!(
+            shown(Lang::Fr),
+            [
+                "0 question gagnée",
+                "1 question gagnée",
+                "2 questions gagnées"
+            ]
+        );
+        assert_eq!(
+            shown(Lang::En),
+            ["0 questions won", "1 question won", "2 questions won"]
+        );
+    }
+
+    #[test]
+    fn english_says_once() {
+        assert_eq!([1, 2].map(times), ["once", "2 times"]);
+    }
 }

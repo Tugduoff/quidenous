@@ -11,8 +11,8 @@ use crate::{
 };
 
 use super::{
-    Card, Person, assemble, best_in_year, card, days_from_civil, days_text, first_name, outro, pct,
-    percent, pick, top, year_range,
+    Card, Person, assemble, best_in_year, card, count, days_from_civil, days_text, first_name,
+    messages, outro, pct, percent, pick, questions, times, top, votes, wins, year_range,
 };
 
 pub(super) async fn room(
@@ -67,7 +67,14 @@ pub(super) async fn room(
     let face = |id: MemberId| people.get(&id).cloned();
 
     let intro = (s.questions > 0).then(|| {
-        let (v, m, p) = (s.votes, s.messages, s.members);
+        let v = votes(s.votes, lang);
+        let m = messages(s.messages, lang);
+        let p = count(
+            s.members,
+            lang,
+            ("membre", "membres"),
+            ("member", "members"),
+        );
         card(
             "intro",
             "sparkles",
@@ -76,19 +83,17 @@ pub(super) async fn room(
                 format!("L'année de « {room_name} »"),
                 format!("“{room_name}” in {year}"),
             ),
-            format!("{} questions", s.questions),
+            questions(s.questions, lang),
             pick(
                 s.questions,
                 lang.pick(
                     vec![
-                        format!("{v} votes, {m} messages, {p} membres. Quelle année."),
-                        format!(
-                            "{p} membres, {v} votes et {m} messages. Vous ne vous êtes pas ennuyés."
-                        ),
+                        format!("{v}, {m}, {p}. Quelle année."),
+                        format!("{p}, {v} et {m}. Vous ne vous êtes pas ennuyés."),
                     ],
                     vec![
-                        format!("{v} votes, {m} messages, {p} members. What a year."),
-                        format!("{p} members, {v} votes and {m} messages. Never a dull moment."),
+                        format!("{v}, {m}, {p}. What a year."),
+                        format!("{p}, {v} and {m}. Never a dull moment."),
                     ],
                 ),
             ),
@@ -101,6 +106,7 @@ pub(super) async fn room(
         && let Some(p) = face(a.member_id)
     {
         let (who, n) = (p.name.clone(), a.value);
+        let got = votes(n, lang);
         data.push(card(
             "star",
             "star",
@@ -111,12 +117,12 @@ pub(super) async fn room(
                 n,
                 lang.pick(
                     vec![
-                        format!("{who} a reçu {n} votes. Tout le monde pense à {who}."),
-                        format!("{n} votes pour {who}. La bande a un faible."),
+                        format!("{who} a reçu {got}. Tout le monde pense à {who}."),
+                        format!("{got} pour {who}. La bande a un faible."),
                     ],
                     vec![
-                        format!("{who} got {n} votes. Everyone thinks of {who}."),
-                        format!("{n} votes for {who}. The gang has a soft spot."),
+                        format!("{who} got {got}. Everyone thinks of {who}."),
+                        format!("{got} for {who}. The gang has a soft spot."),
                     ],
                 ),
             ),
@@ -127,6 +133,7 @@ pub(super) async fn room(
         && let Some(p) = face(a.member_id)
     {
         let (who, n) = (p.name.clone(), a.value);
+        let (won, taken) = (wins(n, lang), questions(n, lang));
         data.push(card(
             "crown",
             "crown",
@@ -138,14 +145,12 @@ pub(super) async fn room(
                 n,
                 lang.pick(
                     vec![
-                        format!(
-                            "{who} a gagné {n} questions cette année. Le trône est confortable ?"
-                        ),
-                        format!("{n} victoires pour {who}. Les autres prennent des notes."),
+                        format!("{who} a gagné {taken} cette année. Le trône est confortable ?"),
+                        format!("{won} pour {who}. Les autres prennent des notes."),
                     ],
                     vec![
-                        format!("{who} won {n} questions this year. Comfy throne?"),
-                        format!("{n} wins for {who}. The others are taking notes."),
+                        format!("{who} won {taken} this year. Comfy throne?"),
+                        format!("{won} for {who}. The others are taking notes."),
                     ],
                 ),
             ),
@@ -156,6 +161,7 @@ pub(super) async fn room(
         && let (Some(a), Some(b)) = (face(d.voter_id), face(d.target_id))
     {
         let (x, y, n) = (a.name.clone(), b.name.clone(), d.value);
+        let (cast, often) = (votes(n, lang), times(n));
         data.push(card(
             "crush",
             "heart",
@@ -167,11 +173,11 @@ pub(super) async fn room(
                 lang.pick(
                     vec![
                         format!("{x} a voté {n} fois pour {y}. On dit ça, on dit rien."),
-                        format!("{n} votes de {x} pour {y}. Il se passe quelque chose."),
+                        format!("{cast} de {x} pour {y}. Il se passe quelque chose."),
                     ],
                     vec![
-                        format!("{x} voted for {y} {n} times. Just saying."),
-                        format!("{n} votes from {x} for {y}. Something's going on."),
+                        format!("{x} voted for {y} {often}. Just saying."),
+                        format!("{cast} from {x} for {y}. Something's going on."),
                     ],
                 ),
             ),
@@ -227,22 +233,25 @@ pub(super) async fn room(
         && let Some(p) = face(m)
     {
         let who = p.name.clone();
+        let chips = count(n, lang, ("jeton", "jetons"), ("chip", "chips"));
         data.push(card(
             "predictor",
             "coins",
             ("pave", "think"),
             lang.pick("Le pronostiqueur", "The forecaster").into(),
-            lang.pick(format!("+{n} jetons"), format!("+{n} chips")),
+            format!("+{chips}"),
             pick(
                 n,
                 lang.pick(
                     vec![
-                        format!("{who} a gagné {n} jetons au Tripot. Ils ne valent rien, mais quand même."),
-                        format!("+{n} jetons pour {who}. Le Tripot n'a qu'à bien se tenir."),
+                        format!(
+                            "{who} a gagné {chips} au Tripot. Ils ne valent rien, mais quand même."
+                        ),
+                        format!("+{chips} pour {who}. Le Tripot n'a qu'à bien se tenir."),
                     ],
                     vec![
-                        format!("{who} won {n} chips at the Tripot. Worthless, but still."),
-                        format!("+{n} chips for {who}. The Tripot should be worried."),
+                        format!("{who} won {chips} at the Tripot. Worthless, but still."),
+                        format!("+{chips} for {who}. The Tripot should be worried."),
                     ],
                 ),
             ),
@@ -313,24 +322,31 @@ pub(super) async fn room(
         }
     }
     if let Some(q) = &s.hottest {
-        let (n, c) = (q.value, q.total);
+        let n = q.value;
+        let sent = messages(n, lang);
+        let c = count(
+            q.total,
+            lang,
+            ("personne", "personnes"),
+            ("person", "people"),
+        );
         let mut x = card(
             "hottest",
             "message-circle",
             ("zeste", "accuse"),
             lang.pick("La question la plus chaude", "Hottest question")
                 .into(),
-            format!("{n} messages"),
+            sent.clone(),
             pick(
                 n,
                 lang.pick(
                     vec![
-                        format!("{n} messages, {c} personnes dans le chat. Ça a chauffé."),
-                        format!("{n} messages sur celle-là. Personne n'a lâché."),
+                        format!("{sent}, {c} dans le chat. Ça a chauffé."),
+                        format!("{sent} sur celle-là. Personne n'a lâché."),
                     ],
                     vec![
-                        format!("{n} messages, {c} people in the chat. Things got heated."),
-                        format!("{n} messages on this one. Nobody let it go."),
+                        format!("{sent}, {c} in the chat. Things got heated."),
+                        format!("{sent} on this one. Nobody let it go."),
                     ],
                 ),
             ),

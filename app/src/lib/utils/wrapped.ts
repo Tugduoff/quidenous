@@ -20,6 +20,12 @@ export const colorsOf = (card: WrappedCard, i: number): [string, string] => {
 const CARD_TEXT_WIDTH_PT = 320;
 const DISPLAY_FONT_EM_PER_GLYPH = 0.6;
 
+const YEAR_DIGITS = 4;
+const YEAR_MAX_SIZE = 180;
+
+export const yearSize = (width: number) =>
+  Math.min(YEAR_MAX_SIZE, Math.floor(width / (YEAR_DIGITS * DISPLAY_FONT_EM_PER_GLYPH)));
+
 export const bigSize = (s: string) => {
   const step = s.length <= 3 ? 116 : s.length <= 6 ? 92 : s.length <= 10 ? 64 : s.length <= 16 ? 48 : 38;
   const fit = s.length <= 12 ? s.length : Math.max(...s.split(' ').map((w) => w.length));

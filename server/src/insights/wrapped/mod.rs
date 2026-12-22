@@ -40,8 +40,8 @@ mod personal;
 mod room;
 use crate::insights::stats::{first_name, pct};
 use cards::{
-    Seat, YearRound, assemble, best_in_year, card, days_text, outro, percent, pick, plural,
-    title_card, top, year_range,
+    Seat, YearRound, assemble, best_in_year, card, count, days_text, messages, outro, percent,
+    pick, questions, questions_won, times, title_card, top, votes, wins, year_range,
 };
 use personal::personal;
 use room::room;
