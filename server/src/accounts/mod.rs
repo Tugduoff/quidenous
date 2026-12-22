@@ -1,3 +1,4 @@
+pub(crate) mod app_version;
 pub mod auth;
 pub mod avatar;
 pub(crate) mod crypto;
@@ -43,6 +44,7 @@ pub struct Auth {
     pub oauth: oauth::OAuth,
     touched: Mutex<HashMap<String, Instant>>,
     labelled: Mutex<std::collections::HashSet<String>>,
+    app_versions: Mutex<HashMap<String, i64>>,
     pub tickets: tickets::Tickets,
 }
 
@@ -56,6 +58,7 @@ impl Auth {
             oauth: oauth::OAuth::new(config),
             touched: Mutex::new(HashMap::new()),
             labelled: Mutex::new(std::collections::HashSet::new()),
+            app_versions: Mutex::new(HashMap::new()),
             tickets: tickets::Tickets::default(),
         })
     }

@@ -35,6 +35,11 @@ pub(crate) async fn tick(state: &AppState) {
         Ok(n) => tracing::info!(rooms = n, "late questions closed"),
         Err(e) => tracing::warn!(error = ?e, "late questions"),
     }
+    match reopen_said(state).await {
+        Ok(0) => {}
+        Ok(n) => tracing::info!(rooms = n, "rooms restarted on a said question"),
+        Err(e) => tracing::warn!(error = ?e, "waiting said questions"),
+    }
     match hand_over(state).await {
         Ok(0) => {}
         Ok(n) => tracing::info!(rooms = n, "rooms handed over from a gone owner"),
@@ -60,6 +65,31 @@ pub async fn close_late(state: &AppState) -> AppResult<usize> {
         }
     }
     Ok(closed)
+}
+
+pub async fn reopen_said(state: &AppState) -> AppResult<usize> {
+    let waiting: Vec<RoomId> = sqlx::query_scalar(concat!(
+        "SELECT g.id FROM groups g \
+         WHERE g.kind = 'room' AND g.deleted_at IS NULL AND g.paused_at IS NULL \
+         AND NOT EXISTS (SELECT 1 FROM rounds r WHERE r.group_id = g.id AND r.closed_at IS NULL) \
+         AND EXISTS (SELECT 1 FROM questions q WHERE q.kind = 'said' \
+             AND (q.group_id = g.id OR (q.group_id IS NULL AND q.lang = g.language)) \
+             AND NOT EXISTS (SELECT 1 FROM rounds r WHERE r.group_id = g.id AND r.question_id = q.id)) \
+         AND ",
+        crate::rounds::said::playable!("g.id", "?1")
+    ))
+    .bind(crate::rounds::said::SINCE_APP)
+    .fetch_all(&state.db)
+    .await?;
+    let mut reopened = 0;
+    for room in waiting {
+        match crate::rooms::pacing::open_if_idle(state, room, None).await {
+            Ok(true) => reopened += 1,
+            Ok(false) => {}
+            Err(e) => tracing::warn!(%room, error = ?e, "said question not opened"),
+        }
+    }
+    Ok(reopened)
 }
 
 async fn close_one(state: &AppState, group_id: RoomId, round_id: RoundId) -> AppResult<bool> {

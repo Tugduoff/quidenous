@@ -24,8 +24,12 @@ macro_rules! votable {
 
 macro_rules! drawable {
     () => {
-        "(q.kind IN ('pick', 'said') OR (SELECT kind FROM groups WHERE id = ?1) = 'room') \
-         AND (q.kind <> 'said' OR (SELECT COUNT(*) FROM members WHERE group_id = ?1 AND removed_at IS NULL) >= 3)"
+        concat!(
+            "(q.kind IN ('pick', 'said') OR (SELECT kind FROM groups WHERE id = ?1) = 'room') \
+             AND (q.kind <> 'said' OR ",
+            crate::rounds::said::playable!("?1", "?2"),
+            ")"
+        )
     };
 }
 
@@ -127,6 +131,7 @@ async fn deck_candidates<'e, E: sqlx::SqliteExecutor<'e>>(
         unused!()
     ))
     .bind(group_id)
+    .bind(crate::rounds::said::SINCE_APP)
     .fetch_all(db)
     .await?)
 }
@@ -206,6 +211,7 @@ async fn next_question(
         " ORDER BY COALESCE(q.sort_key, q.id), q.id LIMIT 1"
     ))
     .bind(group_id)
+    .bind(crate::rounds::said::SINCE_APP)
     .fetch_optional(&mut **tx)
     .await?;
     if custom.is_some() {

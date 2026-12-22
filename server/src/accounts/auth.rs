@@ -103,7 +103,7 @@ impl FromRequestParts<AppState> for Me {
     ) -> Result<Self, Self::Rejection> {
         let token = bearer(parts).ok_or(AppError::Unauthorized)?;
         let me = member_in_room(state, token, x_room(&parts.headers)).await?;
-        crate::accounts::label(state, token, &parts.headers).await;
+        crate::accounts::recognise(state, token, &parts.headers).await;
         Ok(Me(me))
     }
 }
@@ -123,7 +123,7 @@ impl FromRequestParts<AppState> for SignedIn {
         }
         let token = bearer(parts).ok_or(AppError::Unauthorized)?;
         let user = user_for_token(state, token).await?;
-        crate::accounts::label(state, token, &parts.headers).await;
+        crate::accounts::recognise(state, token, &parts.headers).await;
         parts.extensions.insert(SignedIn(user));
         Ok(SignedIn(user))
     }

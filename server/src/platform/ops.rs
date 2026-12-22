@@ -93,11 +93,7 @@ pub(crate) async fn version_gate(
             path.trim_start_matches("/api/").split('/').next(),
             Some("health" | "features" | "version" | "client-errors" | "updates")
         );
-    let too_old = req
-        .headers()
-        .get("x-app-version")
-        .and_then(|v| v.to_str().ok())
-        .and_then(crate::platform::config::parse_version)
+    let too_old = crate::accounts::app_version::sent(req.headers())
         .zip(min)
         .is_some_and(|(app, min)| app < min);
     if too_old && !open {

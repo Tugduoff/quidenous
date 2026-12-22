@@ -32,6 +32,7 @@ mod reactions;
 mod result_reactions;
 mod routes;
 mod said;
+mod said_old_apps;
 mod stats;
 mod streaks;
 mod themes;

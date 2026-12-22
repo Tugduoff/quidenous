@@ -155,7 +155,11 @@ pub(super) async fn join(
     Json(body): Json<JoinBody>,
 ) -> AppResult<Json<Value>> {
     let signed_in = match crate::accounts::bearer(&headers) {
-        Some(token) => Some(crate::accounts::auth::user_for_token(&state, token).await?),
+        Some(token) => {
+            let user = crate::accounts::auth::user_for_token(&state, token).await?;
+            crate::accounts::app_version::remember(&state, token, &headers).await;
+            Some(user)
+        }
         None => None,
     };
     let guest = if signed_in.is_some() {
@@ -243,11 +247,12 @@ pub(super) async fn join(
             .await?;
             let t = crate::accounts::auth::new_token();
             sqlx::query(concat!(
-                "INSERT INTO user_tokens (token_hash, user_id, device, last_used_at) VALUES (?, ?, ?, ", now!(), ")"
+                "INSERT INTO user_tokens (token_hash, user_id, device, app_version, last_used_at) VALUES (?, ?, ?, ?, ", now!(), ")"
             ))
             .bind(crate::accounts::auth::hash_token(&t))
             .bind(user)
             .bind(crate::accounts::device_label(&headers))
+            .bind(crate::accounts::app_version::sent_sortable(&headers))
             .execute(&mut *tx)
             .await?;
             token = Some(t);
