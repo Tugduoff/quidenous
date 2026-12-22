@@ -1,7 +1,11 @@
 use crate::common::{self, call_from_app, room_id};
 
 use axum::{Router, http::StatusCode};
-use quidenous_server::{AppState, rooms::flow};
+use quidenous_server::{
+    AppState,
+    accounts::{auth::user_for_token, issue_token},
+    rooms::flow,
+};
 use serde_json::{Value, json};
 
 const BEFORE_SAID: &str = "0.41.0";
@@ -109,6 +113,31 @@ async fn an_older_app_left_unused_does_not_count() {
     .await
     .unwrap();
     everyone_votes(&app, &players).await;
+    assert_eq!(open_kind(&app, &players[0].0).await, "said");
+}
+
+async fn signs_in_again(state: &AppState, token: &str) -> String {
+    let user = user_for_token(state, token).await.unwrap();
+    issue_token(&state.db, user, None).await.unwrap()
+}
+
+#[tokio::test]
+async fn only_the_app_someone_used_last_counts() {
+    let (app, state) = common::setup().await;
+    let players = room_with_said_next(&app).await;
+    let bob = &players[1].0;
+    opens(&app, bob, Some(BEFORE_SAID)).await;
+    let reinstalled = signs_in_again(&state, bob).await;
+    opens(&app, &reinstalled, Some(WITH_SAID)).await;
+    everyone_votes(
+        &app,
+        &[
+            players[0].clone(),
+            (reinstalled, players[1].1),
+            players[2].clone(),
+        ],
+    )
+    .await;
     assert_eq!(open_kind(&app, &players[0].0).await, "said");
 }
 

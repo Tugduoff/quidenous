@@ -17,12 +17,14 @@ macro_rules! playable {
             "((SELECT COUNT(*) FROM members WHERE group_id = ",
             $room,
             " AND removed_at IS NULL) >= 3 \
-             AND NOT EXISTS (SELECT 1 FROM members m JOIN user_tokens t ON t.user_id = m.user_id \
-             WHERE m.group_id = ",
+             AND NOT EXISTS (SELECT 1 FROM members m WHERE m.group_id = ",
             $room,
-            " AND m.removed_at IS NULL AND t.app_version < ",
+            " AND m.removed_at IS NULL AND (SELECT t.app_version FROM user_tokens t \
+               WHERE t.user_id = m.user_id AND t.app_version IS NOT NULL \
+               AND t.last_used_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-14 days') \
+               ORDER BY t.last_used_at DESC, t.rowid DESC LIMIT 1) < ",
             $since,
-            " AND COALESCE(t.last_used_at, t.created_at) > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-14 days')))"
+            "))"
         )
     };
 }
