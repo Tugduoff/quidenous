@@ -9,6 +9,24 @@ use crate::platform::error::AppResult;
 pub(crate) const ANSWER_MAX: usize = 140;
 pub(crate) const MIN_ANSWERS: i64 = 2;
 
+pub(crate) const SINCE_APP: i64 = crate::accounts::app_version::sortable((0, 42, 0));
+
+macro_rules! playable {
+    ($room:literal, $since:literal) => {
+        concat!(
+            "((SELECT COUNT(*) FROM members WHERE group_id = ",
+            $room,
+            " AND removed_at IS NULL) >= 3 \
+             AND NOT EXISTS (SELECT 1 FROM members m JOIN user_tokens t ON t.user_id = m.user_id \
+             WHERE m.group_id = ",
+            $room,
+            " AND m.removed_at IS NULL AND t.app_version < ",
+            $since,
+            " AND COALESCE(t.last_used_at, t.created_at) > strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-14 days')))"
+        )
+    };
+}
+
 macro_rules! done {
     ($r:literal, $m:literal) => {
         concat!(
@@ -27,8 +45,8 @@ macro_rules! done {
 }
 
 mod play;
-pub(crate) use done;
 pub(crate) use play::*;
+pub(crate) use {done, playable};
 
 pub(crate) fn writing_secs(timer: i64) -> i64 {
     (2 * timer).max(60)

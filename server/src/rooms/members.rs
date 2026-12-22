@@ -47,7 +47,11 @@ pub(crate) async fn join(
     }
     let name = crate::platform::text::clean_name(&body.name)?;
     let signed_in = match bearer {
-        Some(t) => Some(crate::accounts::auth::user_for_token(&state, t).await?),
+        Some(t) => {
+            let user = crate::accounts::auth::user_for_token(&state, t).await?;
+            crate::accounts::app_version::remember(&state, t, &headers).await;
+            Some(user)
+        }
         None => None,
     };
     let attempt = crate::platform::quotas::code_attempt(&state, signed_in, ip)?;
@@ -162,13 +166,14 @@ pub(crate) async fn join(
     } else {
         let token = new_token();
         sqlx::query(
-            "INSERT INTO user_tokens (token_hash, user_id, device, claimed, last_used_at) \
-             VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+            "INSERT INTO user_tokens (token_hash, user_id, device, claimed, app_version, last_used_at) \
+             VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
         )
         .bind(hash_token(&token))
         .bind(user_id)
         .bind(crate::accounts::device_label(&headers))
         .bind(!joined)
+        .bind(crate::accounts::app_version::sent_sortable(&headers))
         .execute(&mut *tx)
         .await?;
         token

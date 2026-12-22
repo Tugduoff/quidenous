@@ -53,6 +53,27 @@ pub(crate) async fn call_with_kinds(
     send(app, req, body).await
 }
 
+pub(crate) async fn call_from_app(
+    app: &Router,
+    method: &str,
+    path: &str,
+    token: Option<&str>,
+    version: Option<&str>,
+    body: Option<Value>,
+) -> (StatusCode, Value) {
+    let mut req = Request::builder()
+        .method(method)
+        .uri(format!("/api{path}"))
+        .header("x-kinds", "choose,said");
+    if let Some(t) = token {
+        req = req.header("authorization", format!("Bearer {t}"));
+    }
+    if let Some(v) = version {
+        req = req.header("x-app-version", v);
+    }
+    send(app, req, body).await
+}
+
 async fn send(
     app: &Router,
     req: axum::http::request::Builder,

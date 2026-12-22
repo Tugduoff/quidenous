@@ -56,7 +56,7 @@ pub(crate) async fn open_if_idle(
     state: &AppState,
     group_id: RoomId,
     actor: Option<MemberId>,
-) -> AppResult<()> {
+) -> AppResult<bool> {
     let mut tx = crate::platform::db::write_tx(&state.db).await?;
     let opened = game::ensure_open_round(&mut tx, group_id).await?;
     tx.commit().await?;
@@ -64,7 +64,7 @@ pub(crate) async fn open_if_idle(
         state.live.send(group_id, Event::RoundOpened { round_id });
         notify_round(state, group_id, actor, Some(round_id), false).await;
     }
-    Ok(())
+    Ok(opened.is_some())
 }
 
 macro_rules! due {

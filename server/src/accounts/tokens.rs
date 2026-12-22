@@ -16,7 +16,7 @@ use crate::{
     platform::error::{AppError, AppResult},
 };
 
-use super::{codes, crypto, mfa};
+use super::{app_version, codes, crypto, mfa};
 
 pub(crate) struct ClientIp(pub Option<IpAddr>);
 
@@ -127,7 +127,7 @@ impl FromRequestParts<AppState> for Session {
     ) -> Result<Self, Self::Rejection> {
         let token = bearer(&parts.headers).ok_or(AppError::Unauthorized)?;
         let user_id = crate::accounts::auth::user_for_token(state, token).await?;
-        label(state, token, &parts.headers).await;
+        recognise(state, token, &parts.headers).await;
         Ok(Session {
             user_id,
             token_hash: hash_token(token),
@@ -184,7 +184,12 @@ pub(crate) async fn touch(state: &AppState, token_hash: &str) {
     }
 }
 
-pub(crate) async fn label(state: &AppState, token: &str, headers: &HeaderMap) {
+pub(crate) async fn recognise(state: &AppState, token: &str, headers: &HeaderMap) {
+    label(state, token, headers).await;
+    app_version::remember(state, token, headers).await;
+}
+
+async fn label(state: &AppState, token: &str, headers: &HeaderMap) {
     let Some(device) = device_label(headers) else {
         return;
     };
