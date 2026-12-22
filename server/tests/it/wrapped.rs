@@ -410,6 +410,68 @@ async fn personal_cards_only_name_people_from_my_rooms() {
     assert_eq!(card(&en, "flair")["big"], "100%");
 }
 
+fn plural_after_one(text: &str) -> Option<String> {
+    let words: Vec<&str> = text
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect();
+    words
+        .windows(2)
+        .find(|w| w[0] == "1" && (w[1] == "people" || (w[1].ends_with('s') && w[1] != "fois")))
+        .map(|w| w.join(" "))
+}
+
+#[tokio::test]
+async fn a_single_vote_or_win_reads_as_one() {
+    assert_eq!(
+        plural_after_one("3 votes, 1 questions gagnées").as_deref(),
+        Some("1 questions")
+    );
+    let w = World::new(true, false).await;
+    let (ana, bob, cyd, dan) = (w.mid(0), w.mid(1), w.mid(2), w.mid(3));
+    let round = pick(
+        &w.state,
+        w.room,
+        false,
+        &[(ana, bob), (bob, ana), (cyd, bob), (dan, bob)],
+    )
+    .await;
+    for text in ["non", "si", "jamais", "toujours"] {
+        sqlx::query("INSERT INTO messages (round_id, member_id, text) VALUES (?, ?, ?)")
+            .bind(round)
+            .bind(cyd)
+            .bind(text)
+            .execute(&w.state.db)
+            .await
+            .unwrap();
+    }
+    for (lang, one_question, one_vote) in [
+        ("fr", "1 question", "1 vote reçu."),
+        ("en", "1 question", "1 vote received."),
+    ] {
+        sqlx::query("UPDATE users SET locale = ?")
+            .bind(lang)
+            .execute(&w.state.db)
+            .await
+            .unwrap();
+        let (_, loser) = w.wrapped(0, "", None).await;
+        let (_, winner) = w.wrapped(1, "", None).await;
+        let (_, room) = w.wrapped(1, "?scope=room", None).await;
+        assert_eq!(card(&winner, "intro")["big"], one_question);
+        assert_eq!(card(&room, "intro")["big"], one_question);
+        let picked = card(&loser, "picked");
+        assert_eq!(picked["big"], "1 vote");
+        assert!(picked["line"].as_str().unwrap().starts_with(one_vote));
+        for shown in [&loser, &winner, &room] {
+            for c in shown["cards"].as_array().unwrap() {
+                for field in ["big", "line"] {
+                    assert_eq!(plural_after_one(c[field].as_str().unwrap()), None, "{c}");
+                }
+            }
+        }
+    }
+}
+
 #[tokio::test]
 async fn too_little_to_tell_is_empty() {
     let w = World::new(true, false).await;

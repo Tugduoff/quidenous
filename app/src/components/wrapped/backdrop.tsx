@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { useTheme } from '@/lib/theme';
 import type { WrappedCard } from '@/lib/api/wrapped';
-import { colorsOf } from '@/lib/utils/wrapped';
+import { colorsOf, yearSize } from '@/lib/utils/wrapped';
 import { INK } from '@/components/wrapped/constants';
 
 export function Backdrop({ card, index, year }: { card: WrappedCard; index: number; year: number }) {
@@ -12,6 +12,7 @@ export function Backdrop({ card, index, year }: { card: WrappedCard; index: numb
   const [a, b] = colorsOf(card, index);
   const flip = index % 2 === 1;
   const id = `wg${index}`;
+  const size = yearSize(box.w);
   return (
     <View
       pointerEvents="none"
@@ -40,13 +41,14 @@ export function Backdrop({ card, index, year }: { card: WrappedCard; index: numb
       )}
       <Text
         numberOfLines={1}
+        allowFontScaling={false}
         style={{
           position: 'absolute',
-          bottom: -36,
+          bottom: -size * 0.2,
           [flip ? 'left' : 'right']: -12,
           fontFamily: t.font.display,
-          fontSize: 180,
-          letterSpacing: -8,
+          fontSize: size,
+          letterSpacing: -size * 0.045,
           color: INK,
           opacity: 0.07,
         }}>
